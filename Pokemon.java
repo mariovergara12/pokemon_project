@@ -1,10 +1,10 @@
 import java.util.Random;
 
-// enum containing the available pokemon types
+// defines the available pokemon types
 enum Type {
     GRASS, FIRE, ELECTRIC, WATER;
 
-    // determines whether a type is strong against another type
+    // determines if a type has an advantage over another type
     public boolean strongAgainst(Type opponent) {
         return (this == FIRE && opponent == GRASS)
             || (this == GRASS && opponent == WATER)
@@ -14,20 +14,20 @@ enum Type {
 }
 
 
-// interface that defines healing behavior
+// interface defining healing behavior
 interface Healable {
     int heal(int amount);
 }
 
 
-// interface that defines defending behavior
+// interface defining defending behavior
 interface Defendable {
     void defend();
 }
 
 
-// abstract parent class containing shared pokemon attributes and behavior
-// implements abstraction and encapsulation
+// abstract parent class containing shared pokemon behavior
+// demonstrates abstraction and encapsulation
 abstract class Pokemon implements Healable, Defendable {
 
     private final String name;
@@ -38,8 +38,9 @@ abstract class Pokemon implements Healable, Defendable {
 
     private int hp;
     private boolean defending;
+    private boolean attackBoost;
 
-    // constructor initializes the attributes inherited by each pokemon
+    // initializes the common attributes of a pokemon
     public Pokemon(String name, Type type, int hp,
                    int attackPoints, int speed) {
 
@@ -51,7 +52,7 @@ abstract class Pokemon implements Healable, Defendable {
         this.speed = speed;
     }
 
-    // getters provide controlled access to private attributes
+    // getters allow controlled access to private attributes
     public String getName() {
         return name;
     }
@@ -68,15 +69,20 @@ abstract class Pokemon implements Healable, Defendable {
         return maxHP;
     }
 
-    public int getSpeed() {
-        return speed;
-    }
-
     public int getAttackPoints() {
         return attackPoints;
     }
 
-    // checks whether the pokemon still has health remaining
+    public int getSpeed() {
+        return speed;
+    }
+
+    // checks if the pokemon has an attack boost available
+    public boolean hasAttackBoost() {
+        return attackBoost;
+    }
+
+    // determines if the pokemon has health remaining
     public boolean isAlive() {
         return hp > 0;
     }
@@ -89,13 +95,13 @@ abstract class Pokemon implements Healable, Defendable {
             damage = (damage + 1) / 2;
         }
 
-        int lost = Math.min(hp, Math.max(0, damage)); // prevents negative health
-        hp -= lost;
+        int lost = Math.min(hp, Math.max(0, damage));
+        hp -= lost; // prevents health from becoming negative
 
         return lost;
     }
 
-    // implements the healing behavior defined by the healable interface
+    // implements the behavior defined by the healable interface
     @Override
     public int heal(int amount) {
 
@@ -105,6 +111,7 @@ abstract class Pokemon implements Healable, Defendable {
         }
 
         int restored = Math.min(Math.max(0, amount), maxHP - hp);
+
         hp += restored; // prevents health from exceeding maximum health
 
         return restored;
@@ -114,14 +121,15 @@ abstract class Pokemon implements Healable, Defendable {
     @Override
     public void defend() {
         defending = true;
+        attackBoost = true; // boosts the next attack without stacking
     }
 
-    // removes the defending effect at the end of each round
+    // removes defense at the end of the round
     public void resetDefense() {
         defending = false;
     }
 
-    // returns a formatted string containing the pokemon's statistics
+    // returns a string containing the pokemon's statistics
     public String stats() {
         return name + " | Type: " + type
             + " | HP: " + hp + "/" + maxHP
@@ -130,67 +138,88 @@ abstract class Pokemon implements Healable, Defendable {
     }
 
     // abstract methods must be implemented by each subclass
-    // allows each pokemon to have its own behavior through polymorphism
     public abstract String about();
 
     public abstract String sprite();
 
     public abstract AttackResult attack(Pokemon victim, Random random);
 
-    // shared attack logic used by all pokemon subclasses
+    // handles the shared attack calculations for all pokemon
     // protected allows subclasses to access this method
     protected AttackResult useMove(String move, Pokemon victim,
                                    Random random) {
 
         int damage = Math.max(1, attackPoints + random.nextInt(7) - 3);
+
         boolean effective = type.strongAgainst(victim.getType());
         boolean critical = random.nextInt(10) == 0; // 10 percent chance
+        boolean boosted = attackBoost;
+        boolean blocked = victim.defending;
 
         // increases damage by 50 percent for type advantages
         if (effective) {
             damage = damage * 3 / 2;
         }
 
-        // doubles damage if the attack is a critical hit
+        // increases damage by 25 percent after defending
+        if (boosted) {
+            damage = damage * 5 / 4;
+            attackBoost = false; // consumes the boost after attacking
+        }
+
+        // doubles damage for a critical hit
         if (critical) {
             damage *= 2;
         }
 
-        boolean blocked = victim.defending;
+        int previousHP = victim.getHP();
         int lost = victim.takeDamage(damage);
 
-        return new AttackResult(move, lost, effective, critical, blocked);
+        // returns the attack information to the battle class
+        return new AttackResult(
+            move, lost, previousHP, victim.getHP(),
+            effective, critical, boosted, blocked
+        );
     }
 }
 
 
-// stores the results of an attack in a single object
-// separates damage calculations from displaying battle messages
+// stores information about the outcome of an attack
+// separates attack calculations from terminal output
 class AttackResult {
 
     final String move;
     final int damage;
+    final int previousHP;
+    final int remainingHP;
+
     final boolean effective;
     final boolean critical;
+    final boolean boosted;
     final boolean blocked;
 
-    // initializes the information produced by an attack
-    AttackResult(String move, int damage, boolean effective,
-                 boolean critical, boolean blocked) {
+    // initializes the results produced by an attack
+    AttackResult(String move, int damage, int previousHP,
+                 int remainingHP, boolean effective,
+                 boolean critical, boolean boosted,
+                 boolean blocked) {
 
         this.move = move;
         this.damage = damage;
+        this.previousHP = previousHP;
+        this.remainingHP = remainingHP;
         this.effective = effective;
         this.critical = critical;
+        this.boosted = boosted;
         this.blocked = blocked;
     }
 }
 
 
-// bulbasaur subclass inherits attributes and methods from pokemon
+// inherits attributes and behavior from the pokemon parent class
 class Bulbasaur extends Pokemon {
 
-    // calls the parent constructor with bulbasaur's starting attributes
+    // calls the parent constructor using bulbasaur's attributes
     public Bulbasaur() {
         super("Bulbasaur", Type.GRASS, 110, 18, 45);
     }
@@ -201,7 +230,7 @@ class Bulbasaur extends Pokemon {
         return "Carries a seed on its back.";
     }
 
-    // returns bulbasaur's ascii representation
+    // returns bulbasaur's ascii sprite
     @Override
     public String sprite() {
         return "   /\\_/\\  @\n"
@@ -217,7 +246,7 @@ class Bulbasaur extends Pokemon {
 }
 
 
-// charmander subclass inherits attributes and methods from pokemon
+// inherits attributes and behavior from the pokemon parent class
 class Charmander extends Pokemon {
 
     // initializes charmander using the parent constructor
@@ -225,13 +254,13 @@ class Charmander extends Pokemon {
         super("Charmander", Type.FIRE, 90, 22, 65);
     }
 
-    // returns charmander's unique description
+    // returns charmander's description
     @Override
     public String about() {
         return "Has a flame on its tail.";
     }
 
-    // returns charmander's ascii representation
+    // returns charmander's ascii sprite
     @Override
     public String sprite() {
         return "    /\\_\n"
@@ -247,7 +276,7 @@ class Charmander extends Pokemon {
 }
 
 
-// pikachu subclass inherits attributes and methods from pokemon
+// inherits attributes and behavior from the pokemon parent class
 class Pikachu extends Pokemon {
 
     // initializes pikachu using the parent constructor
@@ -255,13 +284,13 @@ class Pikachu extends Pokemon {
         super("Pikachu", Type.ELECTRIC, 80, 25, 90);
     }
 
-    // returns pikachu's unique description
+    // returns pikachu's description
     @Override
     public String about() {
         return "Stores electricity in its cheeks.";
     }
 
-    // returns pikachu's ascii representation
+    // returns pikachu's ascii sprite
     @Override
     public String sprite() {
         return "    /\\ /\\\n"
@@ -277,7 +306,7 @@ class Pikachu extends Pokemon {
 }
 
 
-// squirtle subclass inherits attributes and methods from pokemon
+// inherits attributes and behavior from the pokemon parent class
 class Squirtle extends Pokemon {
 
     // initializes squirtle using the parent constructor
@@ -285,13 +314,13 @@ class Squirtle extends Pokemon {
         super("Squirtle", Type.WATER, 120, 16, 43);
     }
 
-    // returns squirtle's unique description
+    // returns squirtle's description
     @Override
     public String about() {
         return "Uses its shell for protection.";
     }
 
-    // returns squirtle's ascii representation
+    // returns squirtle's ascii sprite
     @Override
     public String sprite() {
         return "     __\n"
