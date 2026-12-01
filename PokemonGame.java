@@ -1,52 +1,69 @@
+import java.util.Random;
 import java.util.Scanner;
 
+// manages pokemon selection and the overall game session
 public class PokemonGame {
 
-	private Pokemon attack_monster;
-	private Pokemon defending_monster;
+    private final Scanner input = new Scanner(System.in);
+    private final Random random = new Random();
 
+    private int wins = 0;
+    private int losses = 0;
 
-	public void menu() {
-		//choose your pokemon
-		Scanner input = new Scanner(System.in);
+    // creates an array containing all available pokemon
+    // demonstrates polymorphism through the pokemon parent type
+    private Pokemon[] createRoster() {
+        return new Pokemon[] {
+            new Bulbasaur(),
+            new Charmander(),
+            new Pikachu(),
+            new Squirtle()
+        };
+    }
 
-		int random_num = 1;
+    // displays the main menu and creates battles
+    public void menu() {
 
-		while (random_num != 0) {
+        // repeats until the player chooses to quit
+        while (true) {
+            Pokemon[] roster = createRoster(); // resets pokemon for each battle
 
-			System.out.println("\n\n\n0) Quit\n1) Bulbasaur\n2) Charmander\n3) Pikachu\n4) Squirtle\n");
-			random_num = input.nextInt();
+            ConsoleUI.clear();
+            ConsoleUI.selectionMenu(roster, wins, losses);
 
-			System.out.print("\033[H\033[2J");
-			System.out.flush();
-			if (random_num == 0) {
-				break;
-			}
-			else if(random_num == 1) {
-				attack_monster = new Bulbasaur();
-			}
-			else if(random_num == 2) {
-				attack_monster = new Charmander();
-			}
-			else if(random_num == 3) {
-				attack_monster = new Pikachu();
-			}
-			else if(random_num == 4) {
-				attack_monster = new Squirtle();
-			}
-			else {
-				System.out.println("Invalid Input. Try again.");
-				continue;
-			}
+            int choice = ConsoleUI.readChoice(input, roster.length);
 
-			attack_monster.about();
-		}
+            // exits the game if the player chooses zero
+            if (choice == 0) {
+                break;
+            }
 
-		//Cpu choose defending_monsoter
+            Pokemon player = roster[choice - 1];
+            Pokemon enemy;
 
-		//Dsiplay info about Pokemon
+            // randomly selects a pokemon different from the player's pokemon
+            do {
+                enemy = roster[random.nextInt(roster.length)];
+            } while (enemy == player);
 
+            // creates a battle object using the selected pokemon
+            Battle battle = new Battle(player, enemy, input, random);
 
+            boolean won = battle.play(); // returns true if the player wins
 
-	}
+            // updates the player's record after each battle
+            if (won) {
+                wins++;
+            } else {
+                losses++;
+            }
+
+            ConsoleUI.record(wins, losses);
+            ConsoleUI.pause(input);
+        }
+
+        ConsoleUI.record(wins, losses);
+
+        input.close(); // releases the scanner resource
+    }
 }
