@@ -1,3 +1,36 @@
+# Java compiled files
 *.class
+*.jar
+*.war
+
+# Build directories
 build/
+out/
+target/
+bin/
+
+# IDE and editor files
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+.project
+.classpath
+.settings/
+
+# Operating system files
 .DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Temporary files
+*.tmp
+*.bak
